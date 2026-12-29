@@ -289,14 +289,138 @@ test('Migration from 1.5 adds action budget to current state and Undo without re
     assert.equal(notes().length, count);
 });
 
-test('Flucht und automatisches Kampfende landen im Chat und als Zustand im KI-Kontext', async () => {
+test('Flucht und automatisches Kampfende bleiben im Chat, ohne weitere Kontextinjektion', async () => {
     const runner=c.state().actors[0].id;
     await c.remove(c.state().actors[1].id); await c.move(runner,{x:0,y:4},true);
     const before=notes().length, hp=E.currentActor(c.state()).hp;
     await c.act({type:'flee',actor:runner,turn:E.turnToken(c.state())});
     const added=notes().slice(before); assert.equal(added.length,2);
     assert.match(added[0].mes,/ist geflohen/); assert.match(added[1].mes,/Kampf beendet/); assert.match(added[1].mes,/Arin.*geflohen/);
-    assert.equal(c.state().actors[0].hp,hp); assert.match(prompt,/"escaped":true/); assert.equal(tools.get('ResolveCombatAction').shouldRegister(),false);
+    assert.equal(c.state().actors[0].hp,hp); assert.equal(c.state().actors[0].escaped,true);
+    assert.equal(prompt,''); assert.equal(tools.get('ResolveCombatAction').shouldRegister(),false);
+});
+
+async function regularReply(text='A normal reply.') {
+    await begin();
+    const data={chat:[{role:'user',content:'What now?'}]};
+    await emit('CHAT_COMPLETION_PROMPT_READY',data);
+    await message(text); await end();
+    return data.chat.filter(m=>m.role==='system').map(m=>m.content).join('\n');
+}
+async function narratedReply() {
+    let result;
+    context.generate=async()=>{
+        await begin();
+        const data={chat:[]}; await emit('CHAT_COMPLETION_PROMPT_READY',data);
+        result=data.chat.at(-1)?.content;
+        await message('The recorded result is described.');await end();
+    };
+    await c.narrate();
+    return result;
+}
+test('RC2 a final blow leaves no automatic combat prompt, even on reload, but can be narrated again on request',async()=>{
+    await c.edit(c.state().actors[0].id,{damage:'1d100',damageBonus:100,attackBonus:100});
+    await c.edit(c.state().actors[3].id,{hp:0});
+    await c.act(intent(),{roll:n=>Math.min(n,15)});
+    assert.equal(c.state().phase,'ended');
+    const final=c.state().log.findLast(e=>e.type==='hit'), before=E.clone(c.state()),count=notes().length;
+    assert.equal(prompt,'');
+    for(let i=0;i<2;i++){
+        assert.equal(await regularReply(),'');
+        const request=await narratedReply();
+        assert.match(request,/NARRATION TARGET/);assert(request.includes(final.id));
+        assert.equal(prompt,'');assert.equal(c.diagnostics().prompt,'');assert(!c.diagnostics().verified);
+        await emit('CHAT_CHANGED');assert.equal(prompt,'');
+    }
+    assert.equal(notes().length,count);assert.deepEqual(c.state(),before);
+});
+test('RC2 stop clears pending narration, stale outgoing system blocks and history from a later fight',async()=>{
+    await c.act({type:'other',actor:E.currentActor(c.state()).id,description:'FIRST_FIGHT_ONLY'});
+    const old=prompt;assert.match(old,/FIRST_FIGHT_ONLY/);
+    await c.stop();assert.equal(prompt,'');assert.match(c.diagnostics().label,/kein laufender Kampf/i);
+    await begin();
+    const stored={role:'system',content:'Keep me\n'+old+'\nAlso keep me'},user={role:'user',content:old};
+    const data={chat:[stored,user,{role:'system',content:old}]};
+    await emit('CHAT_COMPLETION_PROMPT_READY',data);
+    assert.deepEqual(data.chat,[{role:'system',content:'Keep me\nAlso keep me'},user]);
+    assert(stored.content.includes(old));assert.equal(data.chat[1],user);
+    const text={prompt:'before\n'+old+'\nafter'};
+    await emit('GENERATE_AFTER_DATA',text,false);assert.equal(text.prompt,'before\nafter');
+    await end();
+    assert.equal(await regularReply(),'');
+    await c.start(false);
+    assert.match(prompt,/Phase: active/);assert.doesNotMatch(prompt,/FIRST_FIGHT_ONLY|NARRATION TARGET/);
+    await c.reset('all');assert.equal(await regularReply(),'');
+});
+test('RC2 post-combat narration cleans up after errors, cancellation and missing generation end',async()=>{
+    await c.stop();
+    context.activateSendButtons=()=>{delete document.body.dataset.generating;};
+    context.generate=async()=>{await begin();assert.match(prompt,/NARRATION TARGET/);throw Error('test failure');};
+    await assert.rejects(c.narrate(),/test failure/);assert.equal(prompt,'');
+    context.generate=async()=>{await begin();assert.match(prompt,/NARRATION TARGET/);await emit('GENERATION_STOPPED');};
+    await assert.rejects(c.narrate(),/abgebrochen/);assert.equal(prompt,'');
+    context.generate=async()=>{await begin();assert.match(prompt,/NARRATION TARGET/);};
+    await c.narrate();assert.equal(prompt,'');assert.equal(await regularReply(),'');
+});
+test('RC2 an already narrated action disappears from ordinary prompts and End turn does not replay it',async()=>{
+    await c.rules({splitMovement:true});
+    await c.act({type:'other',actor:E.currentActor(c.state()).id,description:'ONE_SHOT_ONLY'});
+    assert.match(await narratedReply(),/ONE_SHOT_ONLY/);
+    assert.doesNotMatch(prompt,/NARRATION TARGET|ONE_SHOT_ONLY/);
+    await emit('CHAT_CHANGED');
+    for(let i=0;i<2;i++){
+        const next=await regularReply();
+        assert.match(next,/Phase: active/);assert.doesNotMatch(next,/NARRATION TARGET|ONE_SHOT_ONLY/);
+    }
+    await c.endTurn();
+    assert.doesNotMatch(await regularReply(),/NARRATION TARGET|ONE_SHOT_ONLY/);
+    assert.match(await narratedReply(),/ONE_SHOT_ONLY/);
+    assert.equal(notes().filter(n=>n.mes.includes('ONE_SHOT_ONLY')).length,1);
+});
+test('RC2 later actions in one turn are fresh, manual narration still includes the whole chosen turn',async()=>{
+    await c.rules({splitMovement:true,multiActionsEnabled:true});
+    const actor=E.currentActor(c.state()).id;await c.edit(actor,{actionsPerTurn:2});
+    await c.act({type:'other',actor,description:'FIRST_DETAIL'});
+    assert.match(await regularReply(),/FIRST_DETAIL/);
+    await c.act({type:'other',actor,description:'SECOND_DETAIL'});
+    const next=await regularReply();assert.match(next,/SECOND_DETAIL/);assert.doesNotMatch(next,/FIRST_DETAIL/);
+    const replay=await narratedReply();assert.match(replay,/FIRST_DETAIL/);assert.match(replay,/SECOND_DETAIL/);
+});
+test('RC2 cancelling a narration does not mark the result as told',async()=>{
+    await c.rules({splitMovement:true});
+    await c.act({type:'other',actor:E.currentActor(c.state()).id,description:'TELL_AFTER_RETRY'});
+    context.generate=async()=>{await begin();await emit('GENERATION_STOPPED');};
+    await assert.rejects(c.narrate(),/abgebrochen/);
+    await c.endTurn();assert.match(await regularReply(),/TELL_AFTER_RETRY/);
+});
+test('RC2 a streamed reply rendered after generation ends stays told when switching chats',async()=>{
+    await c.rules({splitMovement:true});
+    await c.act({type:'other',actor:E.currentActor(c.state()).id,description:'STREAMED_ONCE'});
+    await begin();assert.match(prompt,/STREAMED_ONCE/);await end();await message('A late reply.');
+    const original=context;
+    context={...original,chatId:'other-chat',chat:[],chatMetadata:{}};
+    await emit('CHAT_CHANGED');assert.equal(await regularReply(),'');
+    context=original;await emit('CHAT_CHANGED');
+    await c.endTurn();assert.doesNotMatch(await regularReply(),/NARRATION TARGET|STREAMED_ONCE/);
+});
+test('RC2 new periodic damage at End turn is told without repeating the action',async()=>{
+    await c.stop();const a=c.state().actors[0];
+    await c.edit(a.id,{effects:[{type:'poisoned',damage:'2',turns:2}]});
+    await c.rules({splitMovement:true});await c.start(false);
+    await c.act({type:'other',actor:a.id,description:'ALREADY_NARRATED'});
+    assert.match(await narratedReply(),/ALREADY_NARRATED/);
+    await c.endTurn();const next=await regularReply();
+    assert.match(next,/NARRATION TARGET/);assert.match(next,/periodic-damage/);
+    assert.doesNotMatch(next,/ALREADY_NARRATED/);
+    assert.doesNotMatch(await regularReply(),/NARRATION TARGET|periodic-damage|ALREADY_NARRATED/);
+});
+test('RC2 a model intent is not itself a narration of the resolved result',async()=>{
+    toolsEnabled=false;
+    await begin();await message(block(intent()));await end();
+    const result=c.state().log.findLast(e=>e.type==='hit'||e.type==='miss');
+    assert(result);
+    const next=await regularReply();assert.match(next,/NARRATION TARGET/);assert(next.includes(result.id));
+    assert.doesNotMatch(await regularReply(),/NARRATION TARGET/);
 });
 
 test('DM-Fluchtvorschlag bleibt bis Bestätigung unverbindlich; kein HP-Verlust und kein Würfel', async () => {

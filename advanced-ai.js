@@ -1,11 +1,11 @@
-import { planSearch, planRally } from './ai-search.js?v=2.0.0-rc.1';
-import * as E from './engine.js?v=2.0.0-rc.1';
-import { aiTerritory, aiWord } from './ai-state.js?v=2.0.0-rc.1';
-import { protection } from './defense.js?v=2.0.0-rc.1';
-import { resistDamage, periodicDamageType } from './combat-traits.js?v=2.0.0-rc.1';
-import { SKILLS } from './skills.js?v=2.0.0-rc.1';
-import { makeDanger,observedHit } from './ai-danger.js?v=2.0.0-rc.1';
-import { poolBudget,spendAction } from './action-pools.js?v=2.0.0-rc.1';
+import { planSearch, planRally } from './ai-search.js?v=2.0.0-rc.2';
+import * as E from './engine.js?v=2.0.0-rc.2';
+import { aiTerritory, aiWord } from './ai-state.js?v=2.0.0-rc.2';
+import { protection } from './defense.js?v=2.0.0-rc.2';
+import { resistDamage, periodicDamageType } from './combat-traits.js?v=2.0.0-rc.2';
+import { SKILLS } from './skills.js?v=2.0.0-rc.2';
+import { makeDanger,observedHit } from './ai-danger.js?v=2.0.0-rc.2';
+import { poolBudget,spendAction } from './action-pools.js?v=2.0.0-rc.2';
 
 const enemy=(a,b)=>(a.side==='enemy')!==(b.side==='enemy');
 const key=p=>p.x+','+p.y;

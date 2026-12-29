@@ -1,5 +1,5 @@
-import { calculationsMarkup } from './calculations-help.js?v=2.0.0-rc.1';
-import { STATUS_TYPES } from './status-types.js?v=2.0.0-rc.1';
+import { calculationsMarkup } from './calculations-help.js?v=2.0.0-rc.2';
+import { STATUS_TYPES } from './status-types.js?v=2.0.0-rc.2';
 const topics={
   "de": [
     {

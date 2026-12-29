@@ -1,21 +1,21 @@
-import { narrationScope } from './narration.js?v=2.0.0-rc.1';
-import { compactPreferences } from './compact-ui.js?v=2.0.0-rc.1';
-import { prepareHistory } from './history-codec.js?v=2.0.0-rc.1';
-import { modelEventCount, modelEvents } from './model-context.js?v=2.0.0-rc.1';
-import { latestResult } from './results.js?v=2.0.0-rc.1';
-import { promptText, ensureCombatContext } from './prompt-bridge.js?v=2.0.0-rc.1';
-import { silenceMechanicalNotes } from './chat-notes.js?v=2.0.0-rc.1';
-import { createController } from './controller.js?v=2.0.0-rc.1';
-import { createUI } from './ui.js?v=2.0.0-rc.1';
-import { createUIEnglish } from './ui.en.js?v=2.0.0-rc.1';
-import { englishError } from './i18n.js?v=2.0.0-rc.1';
-import { rosterSource, parseRosterResponse } from './roster.js?v=2.0.0-rc.1';
-import { imagesFrom, assertImages } from './visuals.js?v=2.0.0-rc.1';
-import { VERSION } from './version.js?v=2.0.0-rc.1';
-import { createModelRequests } from './model-requests.js?v=2.0.0-rc.1';
-import { mapsFrom } from './maps.js?v=2.0.0-rc.1';
-import { soundPreferences } from './sounds.js?v=2.0.0-rc.1';
-import { emptyState, buildPrompt, parseActionBlock, parseRosterBlock, turnToken, resultText, uid, validateState, currentActor, eventText, actionBudget, playerView, publicValue } from './engine.js?v=2.0.0-rc.1';
+import { narrationScope } from './narration.js?v=2.0.0-rc.2';
+import { compactPreferences } from './compact-ui.js?v=2.0.0-rc.2';
+import { prepareHistory } from './history-codec.js?v=2.0.0-rc.2';
+import { modelEventCount, modelEvents } from './model-context.js?v=2.0.0-rc.2';
+import { latestResult } from './results.js?v=2.0.0-rc.2';
+import { promptText, ensureCombatContext, clearCombatContext } from './prompt-bridge.js?v=2.0.0-rc.2';
+import { silenceMechanicalNotes } from './chat-notes.js?v=2.0.0-rc.2';
+import { createController } from './controller.js?v=2.0.0-rc.2';
+import { createUI } from './ui.js?v=2.0.0-rc.2';
+import { createUIEnglish } from './ui.en.js?v=2.0.0-rc.2';
+import { englishError } from './i18n.js?v=2.0.0-rc.2';
+import { rosterSource, parseRosterResponse } from './roster.js?v=2.0.0-rc.2';
+import { imagesFrom, assertImages } from './visuals.js?v=2.0.0-rc.2';
+import { VERSION } from './version.js?v=2.0.0-rc.2';
+import { createModelRequests } from './model-requests.js?v=2.0.0-rc.2';
+import { mapsFrom } from './maps.js?v=2.0.0-rc.2';
+import { soundPreferences } from './sounds.js?v=2.0.0-rc.2';
+import { emptyState, buildPrompt, selectNarration, parseActionBlock, parseRosterBlock, turnToken, resultText, uid, validateState, currentActor, eventText, actionBudget, playerView, publicValue } from './engine.js?v=2.0.0-rc.2';
 
 const KEY = 'deterministic_combat_v1';
 let ui, selectedUIFactory;
@@ -71,6 +71,7 @@ function readBundle() {
 }
 const escaped = value => String(value).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 function queueEvents(bundle, events) {
+    if (events.some(e => ['start','import','reset','end','undo','redo'].includes(e.type))) pendingNarration = false;
     if (events.some(e => ['hit', 'miss', 'other', 'stabilize', 'flee', 'turn', 'undo', 'redo', 'import', 'end', 'use', 'effect','skill','stance','remark','reset','restore','check','presence','conceal','rescue'].includes(e.type))) bundle.pendingAction = null;
     if (!settings().autoChat) return;
     bundle.chatQueue ??= [];
@@ -120,8 +121,9 @@ function inspectPrompt(payload, backend) {
     if (!hasChat() || payload?.dryRun) return;
     const text = promptText(payload);
     if (!text) return;
-    const expected = ctx().extensionPrompts?.[KEY]?.value ?? buildPrompt(controller.state(), { compact: true, contextEventCount: settings().contextEventCount });
-    const recent = modelEvents(playerView(controller.state()).log,settings().contextEventCount);
+    const expected = ctx().extensionPrompts?.[KEY]?.value;
+    if (!expected) { lastPromptCheck = null; return; }
+    const recent = modelEvents(playerView(automaticState()).log,settings().contextEventCount);
     const narrationTarget=expected.split('\n').find(line=>line.startsWith('NARRATION TARGET — '));
     const messages=Array.isArray(payload)?payload:payload?.chat??payload?.messages??payload?.prompt;
     lastPromptCheck = { chatKey: chatKey(), at: new Date().toLocaleTimeString(english() ? 'en-GB' : 'de-DE'), backend,
@@ -134,7 +136,8 @@ function preparedPrompt(data, dryRun=false) {
     if(dryRun||data?.dryRun)return;
     const eligible=settings().enabled&&hasChat()&&generation.active&&generation.chatKey===chatKey()&&!['quiet','impersonate'].includes(generation.type);
     const expected=eligible?ctx().extensionPrompts?.[KEY]?.value:'';
-    const repaired=expected?ensureCombatContext(data,expected):false;
+    const repaired=expected ? ensureCombatContext(data,expected)
+        : eligible && !combatOpen() && clearCombatContext(data);
     const chat=Array.isArray(data)?data:data?.chat??data?.messages??data?.prompt;
     inspectPrompt(data,Array.isArray(chat)?'Chat Completion':'Text Completion');
     if(eligible)controller.debugRecord('prompt',{repaired,characters:promptText(data).length,combatCharacters:expected?.length??0,contextFound:lastPromptCheck?.found,contextAtEnd:lastPromptCheck?.contextAtEnd,latestFound:lastPromptCheck?.latestFound});
@@ -145,7 +148,12 @@ function prioritizePromptHooks() {
     for(const [name,fn] of finalPromptHooks)if(ev[name])source.makeLast(ev[name],fn);
 }
 function diagnostics() {
-    const prompt = ctx().extensionPrompts?.[KEY]?.value ?? (settings().enabled && hasChat() ? buildPrompt(controller.state(), { compact: true, contextEventCount: settings().contextEventCount }) : '');
+    const prompt = ctx().extensionPrompts?.[KEY]?.value ?? '';
+    if (settings().enabled && !prompt && !combatOpen()) {
+        return { label: local('Kein laufender Kampf. Normale Chatnachrichten erhalten keinen Kampfkontext.',
+            'No combat in progress. Ordinary chat messages receive no combat context.'),
+            prompt: '', verified: false, queued: readBundle().chatQueue.length };
+    }
     const check = lastPromptCheck?.chatKey === chatKey() ? lastPromptCheck : null;
     const current = check?.revision === controller.state().revision;
     let label = !settings().enabled ? 'Kampfsteuerung deaktiviert: keine Injektion.' : !prompt ? 'Noch kein Kampfkontext vorhanden. Figuren anlegen oder Kampf importieren.' : !check
@@ -227,17 +235,63 @@ function toolsSupported() {
     try { return Boolean(settings().functionTools && actionBudget(controller.state()).available && !['basic','advanced','dm'].includes(currentActor(controller.state())?.control) && ctx().isToolCallingSupported?.()); }
     catch { return false; }
 }
+function combatOpen() {
+    return hasChat() && ['active','paused'].includes(controller.state().phase);
+}
+// Only trim the automatic prompt. The saved log, Undo, and the player's
+// explicit choice of result, turn or AI batch always retain the original events.
+function automaticState() {
+    const { state, narratedThrough } = readBundle();
+    const start = state.log.findLastIndex(e => ['start','import','reset','undo','redo'].includes(e.type));
+    const told = narratedThrough ? state.log.findLastIndex(e => e.id === narratedThrough) : -1;
+    const first = Math.max(start, told + 1);
+    return first > 0 ? { ...state, log: state.log.slice(first) } : state;
+}
+function rememberNarration() {
+    if (!generation.rendered || !generation.ended || generation.blocked ||
+        !generation.narrationThrough || generation.chatKey !== chatKey()) return;
+    const bundle = readBundle();
+    const through = bundle.state.log.findLastIndex(e => e.id === generation.narrationThrough);
+    generation.narrationThrough = null;
+    if (through < 0 || bundle.state.log.findLastIndex(e => e.id === bundle.narratedThrough) >= through) return;
+    bundle.narratedThrough = bundle.state.log[through].id;
+    ctx().saveMetadataDebounced?.();
+}
 function refreshPrompt() {
     if (!controller) return;
+    const request = modelRequests.current();
+    const explicit = request?.narrate && request.key === chatKey() && !request.signal.aborted;
+    // Completion, manual stop and setup must also unregister a previous prompt.
+    // Only the explicit Narrate result request may temporarily reopen it.
+    if (!settings().enabled || !hasChat() || (!combatOpen() && !explicit)) {
+        pendingNarration = false;
+        lastPromptCheck = null;
+        ctx().setExtensionPrompt(KEY, '', 1, 0, false, 0);
+        return;
+    }
     const requesting = proposalRequest?.chatKey === chatKey();
     const waiting = readBundle().pendingAction?.proposal && currentActor(controller.state())?.control === 'dm';
-    const mode = pendingNarration || generation.active && generation.narration ? 'narrate' : waiting ? 'confirm' : requesting && !generation.used ? 'proposal' : generation.used ? 'narrate' : 'auto';
+    const narrating = explicit || pendingNarration || (generation.active && generation.narration);
+    const mode = narrating ? 'narrate' : waiting ? 'confirm' : requesting && !generation.used ? 'proposal' : 'auto';
+    const state = explicit ? controller.state() : automaticState();
+    const scope = settings().narrationScope, batch = controller.narrationBatch?.();
+    if (narrating && generation.active && generation.narration && !generation.narrationThrough) {
+        // A single result can precede a later movement or turn marker.
+        generation.narrationThrough = selectNarration(state, { scope, batch }).events.at(-1)?.id;
+    }
     const requestNote = requesting && !waiting && !generation.used ? `The player explicitly requested a NEW DM proposal for actor ${proposalRequest.actor}, token ${proposalRequest.turn}. Return one combat block with that exact actor/token. Previous outcomes are historical; no new action is resolved yet.` : '';
-    ctx().setExtensionPrompt(KEY, settings().enabled && hasChat()
-        ? buildPrompt(controller.state(), { compact: true, contextEventCount: settings().contextEventCount, narrationScope:settings().narrationScope, narrationBatch:controller.narrationBatch?.(), tools: toolsSupported(), mode, status: [status, requestNote].filter(Boolean).join(' ') }) : '', 1, 0, false, 0);
+    ctx().setExtensionPrompt(KEY, buildPrompt(state, { compact: true, contextEventCount: settings().contextEventCount, narrationScope:scope, narrationBatch:batch, tools: toolsSupported(), mode, status: [status, requestNote].filter(Boolean).join(' ') }), 1, 0, false, 0);
 }
 function onAction() {
-    pendingNarration = true;
+    // A turn boundary alone does not warrant retelling a completed action.
+    pendingNarration = combatOpen() && playerView(automaticState()).log.some(e =>
+        e.chatRelevant !== false && !['turn','start','import','undo','redo','reset'].includes(e.type));
+    // A model's final combat block is an intent. Only a later reply can tell
+    // its result. A tool call, by contrast, continues in this same generation.
+    if (generation.active && generation.used && pendingNarration && !modelRendering) {
+        generation.narration = true;
+        pendingNarration = false;
+    }
     rejectedAction = null;
     readBundle().pendingAction = null;
     ctx().saveMetadataDebounced?.();
@@ -301,7 +355,7 @@ function registerTool() {
     });
 }
 async function processMessage(index, type, user) {
-    if (!settings().enabled || !hasChat()) return;
+    if (!settings().enabled || !combatOpen()) return;
     const sourceChat=chatKey();
     const message = ctx().chat[index];
     if (!message || message.is_system || Boolean(message.is_user) !== user) return;
@@ -450,12 +504,12 @@ export function initialize({ uiFactory, quickAccess = true } = {}) {
             requireConnection();
             try {
                 await modelRequests.run(async request => {
-                    pendingNarration = true; refreshPrompt(); await flushChat();
+                    request.narrate = true; refreshPrompt(); await flushChat();
                     if (request.signal.aborted) throw request.signal.reason;
                     request.generating = true; await ctx().generate('normal', { signal: request.signal });
                     if (request.signal.aborted) throw request.signal.reason;
                 }, { key: chatKey() });
-            } finally { pendingNarration = false; refreshPrompt(); controller.refresh(); }
+            } finally { refreshPrompt(); controller.refresh(); }
         },
         propose: async () => {
             if (!hasChat()) throw new Error(local('Zuerst einen Chat öffnen.', 'Open a chat first.'));
@@ -516,7 +570,17 @@ export function initialize({ uiFactory, quickAccess = true } = {}) {
     // CHARACTER_MESSAGE_RENDERED covers streaming and non-streaming, after the message is complete.
     on('CHARACTER_MESSAGE_RENDERED', async (index, type) => {
         modelRendering = true;
-        try { await processMessage(index, type ?? generation.type, false); }
+        try {
+            const reply = ctx().chat[index];
+            // Some streaming backends render just after GENERATION_ENDED.
+            if (generation.narrationThrough && !generation.blocked && generation.chatKey === chatKey()
+                && !reply?.is_system && !reply?.is_user && typeof reply?.mes === 'string'
+                && reply.mes.trim() && !/```combat\s*\n/i.test(reply.mes)) {
+                generation.rendered = true;
+                if (generation.ended) { rememberNarration(); refreshPrompt(); }
+            }
+            await processMessage(index, type ?? generation.type, false);
+        }
         finally { modelRendering = false; scheduleFlush(); }
     });
     on('GENERATION_STARTED', (type, _options, dryRun) => {
@@ -529,12 +593,20 @@ export function initialize({ uiFactory, quickAccess = true } = {}) {
             refreshPrompt(); controller.refresh(); return;
         }
         if (generation.active && document.body.dataset.generating === 'true') return; // Tool recursion / group member.
-        generation = { id: uid(), active: true, type, chatKey: chatKey(), used: pendingNarration, narration: pendingNarration,
-            request: modelRequests.current()?.generating ? modelRequests.current() : null,
-            blocked: ['swipe', 'regenerate', 'continue', 'quiet', 'impersonate'].includes(type) };
-        pendingNarration = false; status = ''; refreshPrompt(); controller.refresh();
+        const request = modelRequests.current()?.generating ? modelRequests.current() : null;
+        const blocked = ['swipe', 'regenerate', 'continue', 'quiet', 'impersonate'].includes(type);
+        const narrate = !blocked && (pendingNarration || Boolean(request?.narrate && request.key === chatKey()));
+        generation = { id: uid(), active: true, type, chatKey: chatKey(), used: narrate, narration: narrate, request, blocked };
+        if (!blocked) pendingNarration = false;
+        status = ''; refreshPrompt(); controller.refresh();
     });
-    on('GENERATION_ENDED', () => { generation.active = false; refreshPrompt(); controller.refresh(); scheduleFlush(); });
+    on('GENERATION_ENDED', () => {
+        generation.active = false;
+        generation.ended = true;
+        if (generation.request) generation.request.narrate = false;
+        rememberNarration();
+        refreshPrompt(); controller.refresh(); scheduleFlush();
+    });
     on('GENERATION_STOPPED', () => {
         if (generation.request && generation.request === modelRequests.current()) modelRequests.cancel(new Error(local('KI-Anfrage abgebrochen. Erneut anfordern oder manuell handeln.', 'Model request cancelled. Request again or act manually.')));
         generation.active = false; generation.blocked = true; refreshPrompt(); controller.refresh(); scheduleFlush();

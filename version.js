@@ -1,2 +1,2 @@
 // Generated from manifest.json by build-version.mjs.
-export const VERSION = "2.0.0-rc.1";
+export const VERSION = "2.0.0-rc.2";

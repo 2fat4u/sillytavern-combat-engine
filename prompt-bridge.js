@@ -24,10 +24,25 @@ const blankContent=content=>typeof content==='string'? !content.trim():Array.isA
 // Work only on the outgoing array; preserve stored chat and unrelated prompt text.
 export function ensureCombatContext(payload,expected) {
     if(!expected||payload?.dryRun)return false;
+    return updateCombatContext(payload,expected);
+}
+// A provider may reuse a prompt assembled while combat was still active.
+// Remove only a complete engine block from the outgoing copy.
+export function clearCombatContext(payload) {
+    if(!payload||payload.dryRun)return false;
+    if(typeof payload.prompt==='string'){
+        const clean=withoutState(payload.prompt);
+        if(clean===payload.prompt)return false;
+        payload.prompt=clean;
+        return true;
+    }
+    return updateCombatContext(payload,null);
+}
+function updateCombatContext(payload,expected) {
     const messages=Array.isArray(payload)?payload:payload?.chat??payload?.messages??payload?.prompt;
     if(!Array.isArray(messages))return false;
     const last=messages.at(-1);
-    if(last?.role==='system'&&last.content===expected&&messages.slice(0,-1).every(m=>m?.role!=='system'||withoutState(m.content)===m.content))return false;
+    if(expected&&last?.role==='system'&&last.content===expected&&messages.slice(0,-1).every(m=>m?.role!=='system'||withoutState(m.content)===m.content))return false;
     const kept=[];
     for(const message of messages){
         if(message?.role!=='system'){kept.push(message);continue;}
@@ -35,6 +50,7 @@ export function ensureCombatContext(payload,expected) {
         if(content===message.content){kept.push(message);continue;}
         if(!blankContent(content))kept.push({...message,content});
     }
-    kept.push({role:'system',content:expected});
+    if(expected)kept.push({role:'system',content:expected});
+    else if(kept.length===messages.length&&kept.every((m,i)=>m===messages[i]))return false;
     messages.splice(0,messages.length,...kept);return true;
 }

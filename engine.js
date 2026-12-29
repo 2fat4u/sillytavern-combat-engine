@@ -1,19 +1,19 @@
-import { activeCall,callBusy,callStatus,callRecipients,beginCall,autoCallAllowed,callReason,callEngaged,callArrived } from './alerts.js?v=2.0.0-rc.1';
-import { narrationWindow,narrationRecords } from './narration.js?v=2.0.0-rc.1';
-import { calculationDetails } from './calculation-details.js?v=2.0.0-rc.1';
-import { aiConfigFrom, aiMemoryFrom, emptyAIMemory, aiTerritory, observeAI, surveyMerge, aiWord, aiClueKey, aiClueFresh, aiPointSeen, aiRecord } from './ai-state.js?v=2.0.0-rc.1';
-import { traitsFrom, isImmune, damageType, periodicDamageType, resistDamage, resistanceText, corrosionPenalty, profileDC } from './combat-traits.js?v=2.0.0-rc.1';
-import { reactionBudget, reactionMode, consumeReaction, reserveReaction, resetReactions } from './reaction-budget.js?v=2.0.0-rc.1';
+import { activeCall,callBusy,callStatus,callRecipients,beginCall,autoCallAllowed,callReason,callEngaged,callArrived } from './alerts.js?v=2.0.0-rc.2';
+import { narrationWindow,narrationRecords } from './narration.js?v=2.0.0-rc.2';
+import { calculationDetails } from './calculation-details.js?v=2.0.0-rc.2';
+import { aiConfigFrom, aiMemoryFrom, emptyAIMemory, aiTerritory, observeAI, surveyMerge, aiWord, aiClueKey, aiClueFresh, aiPointSeen, aiRecord } from './ai-state.js?v=2.0.0-rc.2';
+import { traitsFrom, isImmune, damageType, periodicDamageType, resistDamage, resistanceText, corrosionPenalty, profileDC } from './combat-traits.js?v=2.0.0-rc.2';
+import { reactionBudget, reactionMode, consumeReaction, reserveReaction, resetReactions } from './reaction-budget.js?v=2.0.0-rc.2';
 export { reactionBudget };
-import { DICE, parseDice } from './dice.js?v=2.0.0-rc.1';
+import { DICE, parseDice } from './dice.js?v=2.0.0-rc.2';
 export { DICE, parseDice };
-import { mechanicsText, mechanicsFrom, customOutcomeText } from './custom-effects.js?v=2.0.0-rc.1';
-import { STATUS_TYPES, PERIODIC_STATUSES, curableStatuses, clearStatuses } from './status-types.js?v=2.0.0-rc.1';
+import { mechanicsText, mechanicsFrom, customOutcomeText } from './custom-effects.js?v=2.0.0-rc.2';
+import { STATUS_TYPES, PERIODIC_STATUSES, curableStatuses, clearStatuses } from './status-types.js?v=2.0.0-rc.2';
 export { curableStatuses };
-import { allegianceFields, beginAllegiance, endAllegiance, tickAllegiance, allegianceText } from './allegiance.js?v=2.0.0-rc.1';
-import { terrainPaintPatch } from './terrain-paint.js?v=2.0.0-rc.1';
-import { formatModelContext, modelEvents, narrationEvents, narrationCause, resultSelection } from './model-context.js?v=2.0.0-rc.1';
-import { encounterFields, encounterRules, encounterRuleDefaults, visibleTo as unconcealedTo, concealment, retainsConcealment, isPit } from './encounter.js?v=2.0.0-rc.1';
+import { allegianceFields, beginAllegiance, endAllegiance, tickAllegiance, allegianceText } from './allegiance.js?v=2.0.0-rc.2';
+import { terrainPaintPatch } from './terrain-paint.js?v=2.0.0-rc.2';
+import { formatModelContext, modelEvents, narrationEvents, narrationCause, resultSelection } from './model-context.js?v=2.0.0-rc.2';
+import { encounterFields, encounterRules, encounterRuleDefaults, visibleTo as unconcealedTo, concealment, retainsConcealment, isPit } from './encounter.js?v=2.0.0-rc.2';
 export { concealment, retainsConcealment, isPit, corrosionPenalty, profileDC };
 export function visionRange(s,a){return Math.max(0,Math.floor(s.rules.visionBase+(s.rules.visionPerception?statBonus(s,a,'perception'):0)));}
 export function visibleTo(s,a,b,from=a?.position){
@@ -85,21 +85,21 @@ export function playerView(s,gm=false){
     const actors=known.map(a=>({...clean(a),name:a.name,aiMemory:{...emptyAIMemory(),callCooldown:a.aiMemory.callCooldown??0,packCall:a.aiMemory.packCall&&publicIdentity(a.aiMemory.packCall,hidden,names,knownIds)?clean(a.aiMemory.packCall):null}})),order=s.order.filter(id=>!ids.has(id)),active=s.order[s.turn];
     return {...s,_playerView:true,unseenTurn:s.phase==='active'&&ids.has(active),actors,order,turn:order.indexOf(active),log:s.log.map(e=>publicOpportunity(withoutPrivateInitiative(publicCallEvent(e,hidden,knownIds),hidden),hidden,knownIds)).filter(e=>publicIdentity(e,hidden,names,knownIds)),action:clean(s.action),movement:clean(s.movement)};
 }
-import { defenseFrom, protection, protectDamage, tickShields } from './defense.js?v=2.0.0-rc.1';
-import { unitCost, consumption, canPay, pay } from './consumption.js?v=2.0.0-rc.1';
+import { defenseFrom, protection, protectDamage, tickShields } from './defense.js?v=2.0.0-rc.2';
+import { unitCost, consumption, canPay, pay } from './consumption.js?v=2.0.0-rc.2';
 export { consumption, canPay };
-import { architecture } from './map-layouts.js?v=2.0.0-rc.1';
-import { cliffMap } from './map-generators.js?v=2.0.0-rc.1';
-import { decimal, rounded } from './numbers.js?v=2.0.0-rc.1';
-import { checkInput, checkOutcome, checkText } from './checks.js?v=2.0.0-rc.1';
-import { SKILLS, TACTICS, skillsFrom, skillDefense, defenseText, tacticsFrom, tactic, addTactic, tickTactics } from './skills.js?v=2.0.0-rc.1';
+import { architecture } from './map-layouts.js?v=2.0.0-rc.2';
+import { cliffMap } from './map-generators.js?v=2.0.0-rc.2';
+import { decimal, rounded } from './numbers.js?v=2.0.0-rc.2';
+import { checkInput, checkOutcome, checkText } from './checks.js?v=2.0.0-rc.2';
+import { SKILLS, TACTICS, skillsFrom, skillDefense, defenseText, tacticsFrom, tactic, addTactic, tickTactics } from './skills.js?v=2.0.0-rc.2';
 export { skillDefense };
-import { terrainFrom, heightAt as terrainHeight, heightTransition, heightCorner, shields } from './terrain.js?v=2.0.0-rc.1';
+import { terrainFrom, heightAt as terrainHeight, heightTransition, heightCorner, shields } from './terrain.js?v=2.0.0-rc.2';
 // Pure rules engine. No LLM, DOM, network or SillyTavern imports.
-import { appearanceFrom } from './terrain-appearance.js?v=2.0.0-rc.1';
-import { imageRef, backgroundFrom } from './visuals.js?v=2.0.0-rc.1';
-import { EFFECTS, effectsFrom, resourcesFrom, hasEffect, effectsText } from './effects.js?v=2.0.0-rc.1';
-import { actionConfig, actionState, poolBudget, canSpendAction as poolCanSpend, spendAction, reservePool } from './action-pools.js?v=2.0.0-rc.1';
+import { appearanceFrom } from './terrain-appearance.js?v=2.0.0-rc.2';
+import { imageRef, backgroundFrom } from './visuals.js?v=2.0.0-rc.2';
+import { EFFECTS, effectsFrom, resourcesFrom, hasEffect, effectsText } from './effects.js?v=2.0.0-rc.2';
+import { actionConfig, actionState, poolBudget, canSpendAction as poolCanSpend, spendAction, reservePool } from './action-pools.js?v=2.0.0-rc.2';
 export const canSpendAction = poolCanSpend;
 export const canManualAction=(s,a,kind)=>poolCanSpend(s,a,kind)||manualUnlimited(s,a)&&isCombatant(a)&&!hasEffect(s,a,'stunned');
 export const tacticalEffect = tactic;

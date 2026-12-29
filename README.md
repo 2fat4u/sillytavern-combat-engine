@@ -1,6 +1,6 @@
 # Tavern Tactics — Combat Engine for SillyTavern
 
-[Deutsche Anleitung mit Bildern](docs/README.de.md) · [Install](#install-in-sillytavern) · [Play your first round](#play-your-first-round) · [Example battles](#example-battles) · [2.0.0-rc.1](https://github.com/2fat4u/sillytavern-combat-engine/releases/tag/v2.0.0-rc.1)
+[Deutsche Anleitung mit Bildern](docs/README.de.md) · [Install](#install-in-sillytavern) · [Play your first round](#play-your-first-round) · [Example battles](#example-battles) · [2.0.0-rc.2](CHANGELOG.md)
 
 Tavern Tactics adds a tactical virtual tabletop (VTT) to your SillyTavern chat. Move on a grid, choose attacks and play against built-in AI opponents. The engine rolls the dice and tracks damage, ammunition and conditions. Connect a language model if you want it to narrate the action.
 
@@ -103,6 +103,8 @@ On a later turn, try a **Feuerpfeil** (fire arrow) against Asche. Even a hit dea
 
 You can play the full encounter without a language model. For narration, **Automatic** uses the last available AI batch or falls back to the last turn. **Latest single result** focuses on one event. The engine handles rolls and HP changes. Model-generated DM action proposals remain experimental.
 
+Once the narrator has described an action, ending the turn only sends new events for narration. When combat ends or you stop it, the extension stops adding combat context to ordinary chat. Your messages and combat log remain available. Click **Narrate result** to request the ending again.
+
 ## Forest and dungeon layouts
 
 Under **Board → Random map**, Forest now offers **Light woodland**, **Tree clusters and clearings**, **Dense forest** and **Forest trail**. Trees form clusters; low cover is sparse and spaced apart. Forest trails stay clear of trees and cover, and open clearings remain connected.
@@ -128,7 +130,7 @@ The project has no npm dependencies. `npm run build` regenerates the English UI 
 
 ## Release candidate status
 
-The suite has **2,252 passing tests in 86 files**. Bilingual offline preview checks and two complete AI battles also pass. The release candidate is ready for further manual playtests in SillyTavern, including model narration and native TTS. [Release candidate downloads and notes](https://github.com/2fat4u/sillytavern-combat-engine/releases/tag/v2.0.0-rc.1).
+The suite has **2,261 passing tests in 86 files**. The chat tests simulate SillyTavern. Live narration and native TTS still need manual playtesting. [Published builds and release notes](https://github.com/2fat4u/sillytavern-combat-engine/releases).
 
 Terrain textures and model-generated DM proposals are experimental. Full campaign/quest objectives, hidden traps and freely extensible attributes are outside the current scope.
 

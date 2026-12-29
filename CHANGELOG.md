@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0-rc.2
+
+- Clear the automatic combat prompt on victory, manual stop and reset. Normal chat stays free of combat instructions between encounters. **Narrate result** can still request the final outcome once per click.
+- Track the last narrated event per chat. Ending a turn can still tell new events such as poison damage without replaying the previous attack. Cancelling a narration leaves the result available. Chat messages and the combat log are preserved.
+
 ## 2.0.0-rc.1
 
 - Require a fresh observation report before offering the legacy Advanced AI alarm. This prevents an AI series repeatedly aborting at the same actor. Assigned Alert abilities retain their separate rally behavior.

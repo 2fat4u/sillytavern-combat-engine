@@ -1,6 +1,6 @@
-import * as E from './engine.js?v=2.0.0-rc.1';
-import { abilityGroups, skillLabel } from './skills.js?v=2.0.0-rc.1';
-import { abilityRestriction, actionRestriction, selfAbility } from './ability-ui.js?v=2.0.0-rc.1';
+import * as E from './engine.js?v=2.0.0-rc.2';
+import { abilityGroups, skillLabel } from './skills.js?v=2.0.0-rc.2';
+import { abilityRestriction, actionRestriction, selfAbility } from './ability-ui.js?v=2.0.0-rc.2';
 export function contextActions(s,targetId,language='de') {
     const l=(de,en)=>language==='en'?en:de,a=E.currentActor(s),b=s.actors.find(v=>v.id===targetId),out=[];
     if(!a||s.phase!=='active'||!b)return out;

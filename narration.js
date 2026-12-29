@@ -1,4 +1,4 @@
-import { narrationEvents,narrationCause } from './model-context.js?v=2.0.0-rc.1';
+import { narrationEvents,narrationCause } from './model-context.js?v=2.0.0-rc.2';
 const scopes=new Set(['auto','result','turn','batch']);
 export function narrationScope(value='auto'){if(!scopes.has(value))throw Error('Ungültiger Erzählumfang.');return value;}
 const boundaries=new Set(['undo','redo','import','reset','restore','time','start']);

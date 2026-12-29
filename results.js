@@ -1,4 +1,4 @@
-import { resultSelection } from './model-context.js?v=2.0.0-rc.1';
+import { resultSelection } from './model-context.js?v=2.0.0-rc.2';
 // Every completed action uses the same compact board feedback, regardless of
 // whether it was a weapon attack, an ability, a check or a support action.
 export function compactResultFeedback(result,language='de') {

@@ -1,6 +1,6 @@
 # Tavern Tactics — Kampfsteuerung für SillyTavern
 
-[English guide](../README.md) · [Installation](#installation) · [Deine erste Runde](#deine-erste-runde) · [Beispielkämpfe](#beispielkämpfe) · [2.0.0-rc.1](https://github.com/2fat4u/sillytavern-combat-engine/releases/tag/v2.0.0-rc.1)
+[English guide](../README.md) · [Installation](#installation) · [Deine erste Runde](#deine-erste-runde) · [Beispielkämpfe](#beispielkämpfe) · [2.0.0-rc.2](../CHANGELOG.md)
 
 Mit Tavern Tactics spielst du taktische Kämpfe direkt im SillyTavern-Chat. Du bewegst deine Figuren auf der Karte, wählst Angriffe und lässt die Gegner von der eingebauten KI steuern. Die Erweiterung würfelt und verwaltet Schaden, Munition und Zustände. Auf Wunsch erzählt ein verbundenes Sprachmodell, was passiert ist.
 
@@ -113,7 +113,9 @@ Wiederbeleben, Toten erheben, Beherrschen, Stabilisieren, Rettung am Abgrund und
 
 Die Engine liefert den aktuellen verbindlichen Kampfkontext an SillyTavern. Nach einer Aktion kannst du im letzten Ergebnis auf „KI erzählt“ klicken. Unter **Erzählumfang** lassen sich letzter Zug, letzte KI-Serie oder letztes Einzelergebnis auswählen. Automatisch wird die letzte gültige KI-Serie verwendet, sonst der letzte Zug. Der aufklappbare Bereich **Aktionsfolge** zeigt die ausgewählten Ereignisse. Das Modell erzählt diese Ergebnisse mit den ursprünglichen ausführenden Figuren; Würfe/HP/Zustände bleiben verbindlich im Code. Für den sonstigen Kampfkontext sind standardmäßig acht relevante Ereignisse eingestellt; diese Anzahl lässt sich unter Oberfläche ändern.
 
-Bei einem Zugwechsel soll die nächste Erzählung die neue aktive Figur berücksichtigen. Reine technische CombatEngine-Notizen sollen nicht als zusätzliche TTS-Figur vorgelesen werden. Die praktische Live-Anbindung hängt vom SillyTavern-/Modell-/TTS-Aufbau ab und gehört zu den manuellen Tests für den Release-Kandidaten. Zuverlässige JSON-DM-Vorschläge sind noch nicht zugesagt.
+Hat das Modell eine Aktion bereits erzählt, bekommt es beim Zugende nur neue Ereignisse zur Erzählung, etwa eine Giftwirkung. Sobald der Kampf endet oder du ihn stoppst, fügt die Erweiterung normalen Chatnachrichten keinen Kampfkontext mehr hinzu. Chatverlauf und Kampfprotokoll bleiben erhalten. Mit **KI erzählt** kannst du dir den Abschluss erneut erzählen lassen.
+
+Technische CombatEngine-Notizen sollen nicht als zusätzliche TTS-Figur vorgelesen werden. Die praktische Live-Anbindung hängt vom SillyTavern-/Modell-/TTS-Aufbau ab und gehört zu den manuellen Tests für den Release-Kandidaten. Zuverlässige JSON-DM-Vorschläge sind noch nicht zugesagt.
 
 ## Speichern und korrigieren
 
@@ -123,7 +125,7 @@ Bei Kampfunfähigkeit der ganzen Gruppe endet der Kampf. Bewusstlose und stabili
 
 ## Beta und weitere Entwicklung
 
-2.252 automatisierte Tests in 86 Dateien, zweisprachige Offline-Prüfungen der Vorschau und zwei vollständige KI-Kämpfe bestanden. Der Release-Kandidat steht für weitere manuelle Partien in SillyTavern einschließlich Modell-Erzählung und TTS bereit. [Download und Versionshinweise](https://github.com/2fat4u/sillytavern-combat-engine/releases/tag/v2.0.0-rc.1). Texturen und DM-Modellvorschläge bleiben experimentell. Szenarioziele wie „Ausgang erreichen und Hebel betätigen“, verdeckte Fallen und frei definierbare Attribute sind spätere Ideen.
+**2.261 automatisierte Tests in 86 Dateien** bestanden. Die Chat-Tests simulieren SillyTavern. Die Erzählung mit einem verbundenen Modell und die Sprachausgabe müssen noch im Spiel getestet werden. [Veröffentlichte Versionen und Hinweise](https://github.com/2fat4u/sillytavern-combat-engine/releases). Texturen und DM-Modellvorschläge bleiben experimentell. Szenarioziele wie „Ausgang erreichen und Hebel betätigen“, verdeckte Fallen und frei definierbare Attribute sind spätere Ideen.
 
 Für lokale Entwicklung: Node.js 24, `npm test`. Die modulare Offline-Vorschau startet mit `node preview-server.mjs` auf `http://127.0.0.1:8775/demo.html`. Sie hat keine Chat-/Modellverbindung.
 
